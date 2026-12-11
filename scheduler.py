@@ -1,5 +1,6 @@
 import pandas as pd
 import os
+import numpy as np
 
 # Find the Excel file next to this script
 script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -27,9 +28,6 @@ print("--------------------------------------------------")
 
 # Fixed staff keep their contracted hours
 fixed_roles = ["Store Manager", "mini job"]
-
-df_fixed = df[df["Role"].isin(fixed_roles)].copy()
-df_variable = df[~df["Role"].isin(fixed_roles)].copy()
 
 # Check contract hours
 df["Contract_Hours"] = pd.to_numeric(df["Contract_Hours"], errors="coerce")
@@ -63,12 +61,19 @@ if total_variable_contract_hours <= 0:
     print("Error: Variable staff have no valid contract hours.")
     exit()
 
-# Give each variable employee a proportional share
-df_variable["Allocated_Hours"] = (
+df_variable["Exact_Hours"] = (
     remaining_budget
     * df_variable["Contract_Hours"]
     / total_variable_contract_hours
 )
+df_variable["Allocated_Hours"] = np.floor(df_variable["Exact_Hours"] * 2) / 2
+
+leftover = remaining_budget - df_variable["Allocated_Hours"].sum()
+half_hours_left = int(round(leftover, 2) // 0.5)
+
+df_variable["Rounding_Loss"] = df_variable["Exact_Hours"] - df_variable["Allocated_Hours"]
+biggest_losers = df_variable.sort_values("Rounding_Loss", ascending=False).index[:half_hours_left]
+df_variable.loc[biggest_losers, "Allocated_Hours"] += 0.5
 
 # Keep fixed employees at their contract hours
 df_fixed["Allocated_Hours"] = df_fixed["Contract_Hours"]
@@ -84,5 +89,10 @@ result[["Name", "Role", "Contract_Hours", "Allocated_Hours"]].to_csv(
 
 print("\nSuggested allocation:")
 print(result[["Name", "Role", "Contract_Hours", "Allocated_Hours"]].to_string(index=False))
+total_allocated = result["Allocated_Hours"].sum()
+print(f"\nTotal allocated: {total_allocated} of {total_store_hours} hrs")
 
+unused = total_store_hours - total_allocated
+if unused > 0:
+    print(f"Not allocated (less than half an hour): {unused:.2f} hrs")
 print(f"\nAllocation saved to: {output_path}")
