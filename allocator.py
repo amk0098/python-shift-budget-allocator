@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 
 FIXED_ROLES = ["Store Manager", "mini job"]
+LEGAL_MAX_HOURS = 48
 
 
 def load_employees(file_path):
@@ -11,7 +12,10 @@ def load_employees(file_path):
 
     df["Contract_Hours"] = pd.to_numeric(df["Contract_Hours"], errors="coerce")
     df = df.dropna(subset=["Contract_Hours"])
-
+        # Max_Hours is optional. An empty cell means "only the legal limit".
+    if "Max_Hours" not in df.columns:
+        df["Max_Hours"] = np.nan
+    df["Max_Hours"] = pd.to_numeric(df["Max_Hours"], errors="coerce")
     return df
 
 
@@ -29,6 +33,34 @@ def round_to_half_hours(exact_hours, total):
 
     return rounded
 
+
+def share_with_limits(budget, contract_hours, max_hours):
+    """Split the budget by contract hours, but never give anyone
+    more than their Max_Hours. Extra hours go to the others."""
+    exact_hours = pd.Series(0.0, index=contract_hours.index)
+    capped = pd.Series(False, index=contract_hours.index)
+    budget_left = budget
+
+    while not capped.all():
+        still_open = ~capped
+        share = (
+            budget_left
+            * contract_hours[still_open]
+            / contract_hours[still_open].sum()
+        )
+
+        too_much = share >= max_hours[still_open]
+        if not too_much.any():
+            exact_hours[still_open] = share
+            break
+
+        # Give these people their maximum and split the rest again
+        hit_limit = too_much[too_much].index
+        exact_hours[hit_limit] = max_hours[hit_limit]
+        capped[hit_limit] = True
+        budget_left -= max_hours[hit_limit].sum()
+
+    return exact_hours, capped
 
 def allocate_hours(df, total_budget, fixed_roles=FIXED_ROLES):
     """Return a table with Allocated_Hours for every employee.
@@ -53,14 +85,21 @@ def allocate_hours(df, total_budget, fixed_roles=FIXED_ROLES):
     if total_variable_contract_hours <= 0:
         raise ValueError("Variable staff have no valid contract hours.")
 
-    # Proportional share of the remaining budget
-    exact_hours = (
-        remaining_budget
-        * df_variable["Contract_Hours"]
-        / total_variable_contract_hours
+        # Proportional share of the remaining budget, respecting Max_Hours
+    max_hours = df_variable["Max_Hours"].fillna(LEGAL_MAX_HOURS)
+    exact_hours, capped = share_with_limits(
+        remaining_budget, df_variable["Contract_Hours"], max_hours
     )
 
-    df_variable["Allocated_Hours"] = round_to_half_hours(exact_hours, remaining_budget)
+    # Capped people get exactly their maximum, the others are rounded
+    df_variable["Allocated_Hours"] = exact_hours
+    open_hours = exact_hours[~capped]
+    df_variable.loc[~capped, "Allocated_Hours"] = round_to_half_hours(
+        open_hours, open_hours.sum()
+    )
+    df_variable["At_Limit"] = capped
+
     df_fixed["Allocated_Hours"] = df_fixed["Contract_Hours"]
+    df_fixed["At_Limit"] = False
 
     return pd.concat([df_fixed, df_variable], ignore_index=True)
