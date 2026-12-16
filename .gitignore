@@ -5,4 +5,4 @@ __pycache__/
 inputs.xlsx
 .DS_Store
 .env
-allocation.csv
+allocation.xlsx

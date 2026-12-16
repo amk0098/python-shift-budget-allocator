@@ -1,5 +1,6 @@
 import os
 from allocator import load_employees, allocate_hours
+from export import COLUMNS, save_to_excel
 
 # Find the Excel file next to this script
 script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -30,16 +31,11 @@ except ValueError as error:
     print(f"WARNING: {error}")
     exit()
 
-columns = [
-    "Name", "Role", "Contract_Hours", "Max_Hours", "Days_Off",
-    "Allocated_Hours", "At_Limit",
-]
-
-output_path = os.path.join(script_dir, "allocation.csv")
-result[columns].to_csv(output_path, index=False)
+output_path = os.path.join(script_dir, "allocation.xlsx")
+save_to_excel(result, output_path)
 
 print("\nSuggested allocation:")
-print(result[columns].to_string(index=False))
+print(result[COLUMNS].to_string(index=False))
 
 total_allocated = result["Allocated_Hours"].sum()
 print(f"\nTotal allocated: {total_allocated} of {total_store_hours} hrs")
