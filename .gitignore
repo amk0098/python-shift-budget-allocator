@@ -7,3 +7,5 @@ inputs.xlsx
 .env
 allocation.xlsx
 allocation.csv
+.agents/
+.claude/
