@@ -96,7 +96,8 @@ def allocate_hours(df, total_budget, fixed_roles=FIXED_ROLES):
     weights = df_variable["Contract_Hours"] * df_variable["Present"]
     if weights.sum() <= 0:
         raise ValueError("No variable staff are available this week.")
-    max_hours = df_variable["Max_Hours"].fillna(LEGAL_MAX_HOURS)
+    max_hours = pd.to_numeric(df_variable["Max_Hours"], errors="coerce")
+    max_hours = max_hours.fillna(LEGAL_MAX_HOURS)
     max_hours = np.floor(max_hours * df_variable["Present"] * 2) / 2
     exact_hours, capped = share_with_limits(remaining_budget, weights, max_hours)
 

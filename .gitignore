@@ -6,3 +6,4 @@ inputs.xlsx
 .DS_Store
 .env
 allocation.xlsx
+allocation.csv
