@@ -30,7 +30,10 @@ except ValueError as error:
     print(f"WARNING: {error}")
     exit()
 
-columns = ["Name", "Role", "Contract_Hours", "Max_Hours", "Allocated_Hours", "At_Limit"]
+columns = [
+    "Name", "Role", "Contract_Hours", "Max_Hours", "Days_Off",
+    "Allocated_Hours", "At_Limit",
+]
 
 output_path = os.path.join(script_dir, "allocation.csv")
 result[columns].to_csv(output_path, index=False)
@@ -41,6 +44,9 @@ print(result[columns].to_string(index=False))
 total_allocated = result["Allocated_Hours"].sum()
 print(f"\nTotal allocated: {total_allocated} of {total_store_hours} hrs")
 
+off_all_week = result[result["Days_Off"] >= 6]
+if len(off_all_week) > 0:
+    print(f"Off all week: {', '.join(off_all_week['Name'])}")
 at_limit = result[result["At_Limit"]]
 if len(at_limit) > 0:
     print(f"Reached their maximum hours: {', '.join(at_limit['Name'])}")
@@ -48,6 +54,5 @@ if len(at_limit) > 0:
 unused = total_store_hours - total_allocated
 if unused > 0:
     print(f"Not allocated: {unused:.2f} hrs")
-    print(f"Not allocated (less than half an hour): {unused:.2f} hrs")
 
 print(f"\nAllocation saved to: {output_path}")
